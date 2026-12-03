@@ -1,0 +1,25 @@
+{
+  "name": "docker-devhub",
+  "private": true,
+  "description": "Docker Containers for DevHub: the machine's containers, Compose projects and resources as a page",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@devhub/api": "github:statiolake/devhub#dc6b59c7477de56caae647012e2128d2ada498ea&path:/packages/extension-api",
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  },
+  "packageManager": "pnpm@10.28.0",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "name": "docker",
+  "title": "Docker Containers",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "activation": ["page", "command"],
+  "command": {
+    "part": "ui",
+    "palette": [
+      { "id": "refresh", "title": "Docker: Refresh" },
+      { "id": "prune", "title": "Docker: Prune…" }
+    ]
+  },
+  "page": {
+    "title": "Docker",
+    "icon": "container",
+    "placement": "side"
+  },
+  "parts": {
+    "ui": {
+      "main": "dist/ui.js",
+      "capabilities": [
+        "page",
+        "ui.read",
+        "ui.ask",
+        "ui.notify",
+        "clipboard.write",
+        "workspaces",
+        "workspaces.attach"
+      ]
+    },
+    "machine": {
+      "main": "dist/machine.js",
+      "node": {
+        "exec": ["docker", "/bin/sh"]
+      },
+      "capabilities": ["terminal", "editor.write"]
+    }
+  },
+  "settings": {
+    "interval": {
+      "type": "integer",
+      "default": 5000,
+      "description": "How often the list is read while the page is shown, in milliseconds"
+    },
+    "log_tail": {
+      "type": "integer",
+      "default": 500,
+      "description": "How many of a container's last log lines Logs shows before it follows"
+    }
+  }
+}
