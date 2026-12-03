@@ -13,7 +13,7 @@ import {
   expect,
   it,
 } from "vitest";
-import { activate } from "../src/machine/index.js";
+import { activate, deactivate } from "../src/machine/index.js";
 import { MACHINE, type Snapshot } from "../src/protocol.js";
 import { FakeDocker, ID_A, ID_C, PS, RESOURCES } from "./fakeDocker.js";
 
@@ -104,6 +104,7 @@ beforeEach(async () => {
   await fake.calls();
 });
 afterEach(() => {
+  deactivate?.();
   process.env["PATH"] = path;
 });
 
@@ -258,3 +259,82 @@ describe("the actions", () => {
   });
 });
 
+describe("logs and a shell", () => {
+  it("follows a container's log into a buffer, stdout and stderr, until stopped", async () => {
+    await fake.follow(true);
+    try {
+      const run = start();
+      await run.call(MACHINE.logs, ID_A, "shop-api-1");
+      const buffer = run.buffers[0]!;
+      expect(buffer.title).toBe("docker logs shop-api-1");
+      expect(buffer.options).toEqual({ follow: true });
+      await waitFor(() => buffer.text.length >= 2);
+      expect(buffer.text.sort()).toEqual(["first-line\n", "second-line\n"]);
+      expect(await fake.calls()).toEqual([`logs --tail 50 --follow ${ID_A}`]);
+      await run.call(MACHINE.stopLogs, ID_A);
+      expect(buffer.closed).toBe(true);
+      // Stopping is not a failure to tell.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(buffer.text.some((text) => text.startsWith("--"))).toBe(false);
+      expect(run.logged).toEqual([]);
+    } finally {
+      await fake.follow(false);
+    }
+  });
+
+  it("starts the follow afresh when Logs is run again, and ends them with the part", async () => {
+    await fake.follow(true);
+    try {
+      const run = start();
+      await run.call(MACHINE.logs, ID_A, "a");
+      await run.call(MACHINE.logs, ID_A, "a");
+      expect(run.buffers.map((each) => each.closed)).toEqual([true, false]);
+      await run.call(MACHINE.logs, ID_C, "scratch");
+      deactivate?.();
+      expect(run.buffers.map((each) => each.closed)).toEqual([
+        true,
+        true,
+        true,
+      ]);
+    } finally {
+      await fake.follow(false);
+    }
+  });
+
+  it("says in the buffer when a log ends with its container", async () => {
+    const run = start();
+    await run.call(MACHINE.logs, ID_A, "shop-api-1");
+    const buffer = run.buffers[0]!;
+    await waitFor(() =>
+      buffer.text.some((text) => text.startsWith("-- shop-api-1 ended")),
+    );
+    expect(buffer.closed).toBe(false);
+  });
+
+  it("opens a shell in the Workspace's terminal: bash when there is one, else sh", async () => {
+    const run = start();
+    await run.call(MACHINE.bash, ID_A, "shop-api-1");
+    expect(run.terminals).toEqual([
+      {
+        argv: [
+          "docker",
+          "exec",
+          "-it",
+          ID_A,
+          "sh",
+          "-c",
+          "if command -v bash >/dev/null 2>&1; then exec bash; else exec sh; fi",
+        ],
+        options: { title: "docker: shop-api-1" },
+      },
+    ]);
+  });
+});
+
+async function waitFor(done: () => boolean): Promise<void> {
+  const until = Date.now() + 10_000;
+  while (!done()) {
+    if (Date.now() > until) throw new Error("timed out");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}

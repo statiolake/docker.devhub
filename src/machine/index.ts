@@ -2,10 +2,11 @@
  * Docker Containers' `machine` part: runs where the Workspace's files are
  * (this Mac, or the SSH host), so `docker` is the Docker beside them, which
  * is also the Docker a container Workspace runs on. It answers the `ui`
- * part's calls (`../protocol.ts`).
+ * part's calls (`../protocol.ts`) and holds the logs it follows.
  */
 import type { ExtensionContext, Json, PartModule } from "@devhub/api";
 import { compose, container, pruneResources } from "./actions.js";
+import { Logs, openBash } from "./logs.js";
 import { snapshot } from "./snapshot.js";
 import {
   MACHINE,
@@ -58,6 +59,9 @@ function target(value: unknown): ComposeTarget {
 
 const part: PartModule = {
   activate(ctx: ExtensionContext) {
+    const logs = new Logs(ctx);
+    ended = () => logs.endAll();
+
     ctx.handle(
       MACHINE.snapshot,
       async () => (await snapshot(ctx)) as Snapshot as Json,
@@ -111,7 +115,20 @@ const part: PartModule = {
       };
       return done as Json;
     });
+
+    ctx.handle(MACHINE.logs, (id, name) =>
+      logs.open(text(id, "container id"), text(name, "container name")),
+    );
+    ctx.handle(MACHINE.stopLogs, (id) => logs.close(text(id, "container id")));
+    ctx.handle(MACHINE.bash, (id, name) =>
+      openBash(ctx, text(id, "container id"), text(name, "container name")),
+    );
+  },
+  deactivate() {
+    ended();
   },
 };
 
-export const { activate } = part;
+let ended: () => void = () => undefined;
+
+export const { activate, deactivate } = part;
