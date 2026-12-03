@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false
       - run: scripts/devhub-extension.sh "$RUNNER_TEMP/devhub-extension.tgz"
       - name: The manifest and both parts are in it
         run: |

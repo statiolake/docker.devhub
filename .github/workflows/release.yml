@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false
       - name: The tag is the version
         run: test "v$(jq -r .version manifest.json)" = "$GITHUB_REF_NAME"
       - name: Pack the extension
