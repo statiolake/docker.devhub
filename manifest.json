@@ -1,8 +1,8 @@
 {
   "name": "docker",
   "title": "Docker Containers",
-  "version": "0.1.0",
-  "apiVersion": 1,
+  "version": "0.2.0",
+  "apiVersion": 2,
   "activation": ["page", "command"],
   "command": {
     "part": "ui",
@@ -40,11 +40,13 @@
   "settings": {
     "interval": {
       "type": "integer",
+      "scope": "person",
       "default": 5000,
       "description": "How often the list is read while the page is shown, in milliseconds"
     },
     "log_tail": {
       "type": "integer",
+      "scope": "workspace",
       "default": 500,
       "description": "How many of a container's last log lines Logs shows before it follows"
     }
