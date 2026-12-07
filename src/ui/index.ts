@@ -21,19 +21,31 @@ const part: PartModule = {
   activate(ctx: ExtensionContext) {
     const pages = new Map<string, DockerPage>();
 
+    // Pages opened and not yet drawn, by Workspace: `pages.show` opens the
+    // page, and its `onOpen` makes the `DockerPage` a command waits for.
+    const opening = new Map<string, (page: DockerPage) => void>();
+
     // The palette's entries (manifest `command.palette`): the page of the
-    // Workspace the Editor is in.
+    // Workspace the Editor is in, shown first when it is not open (a page
+    // the person set `on_demand`, or one not opened yet: the extension
+    // starts on the command, DevHub's API 3).
     const current = async (): Promise<DockerPage | undefined> => {
       const active = await ctx.ui.active();
-      const page =
-        active === undefined ? undefined : pages.get(active.workspace.id);
-      if (page === undefined) {
+      if (active === undefined) {
         ctx.ui.notify(
           "warning",
-          "Show Docker's page of this Workspace first (the command show_page:statiolake/docker.devhub).",
+          "Docker's commands act on the Workspace whose Editor is shown: show its Editor, or open Docker's page (Page: Docker).",
         );
+        return undefined;
       }
-      return page;
+      const id = active.workspace.id;
+      const open = pages.get(id);
+      if (open !== undefined) return open;
+      const drawn = new Promise<DockerPage>((resolve) =>
+        opening.set(id, resolve),
+      );
+      await ctx.pages.show(id);
+      return pages.get(id) ?? (await drawn);
     };
     ctx.commands.register("refresh", async () => {
       await (await current())?.refresh();
@@ -61,6 +73,8 @@ const part: PartModule = {
       const docker = new DockerPage(page, deps);
       pages.get(workspace.id)?.dispose();
       pages.set(workspace.id, docker);
+      opening.get(workspace.id)?.(docker);
+      opening.delete(workspace.id);
       page.onDidClose(() => {
         // A page opened again since is not this one's to end.
         if (pages.get(workspace.id) !== docker) return;

@@ -18,11 +18,28 @@ Its two parts:
 
 ## Using it
 
-The page is the command `show_page:statiolake/docker.devhub`. The extension
-declares no key (DevHub's decision 13): bind the command in
-`[keybindings.chords]` if you want one. The palette has *Docker: Refresh*
-and *Docker: Prune…*. The list is read while the page is shown (setting
-`interval`, 5000 ms) and again after every action.
+```toml
+# settings.toml
+[extensions."statiolake/docker.devhub"]
+version = "v0.1.0"
+page = "on_demand"   # or "always" (the default): a Docker tab in every Workspace
+```
+
+Written for DevHub's extension API 3 (`apiVersion: 3`); a DevHub with
+another API refuses it at install. The manifest lists no `activation`:
+DevHub starts the extension the first time its page is opened or one of
+its commands runs, and not before.
+
+The page is the command `show_page:statiolake/docker.devhub`. Whether it
+has a tab in every Workspace's right area is yours, in `settings.toml`:
+`page = "always"` (the default) or `page = "on_demand"`, a tab only once
+`show_page` opens it, closed with its ✕ or
+`close_page:statiolake/docker.devhub`. The extension declares no key: bind
+the commands in `[keybindings.chords]` if you want them. The palette has
+*Docker: Refresh* and *Docker: Prune…*, which act on the Workspace of the
+Editor and open its page first when it is not open. The list is read while
+the page is shown (setting `interval`, 5000 ms) and again after every
+action.
 
 | Key | Container | Compose project row | Resource row |
 | --- | --- | --- | --- |
@@ -38,8 +55,11 @@ and *Docker: Prune…*. The list is read while the page is shown (setting
 
 `m` / `<S-F10>` open a row's menu, where each entry that cannot be taken
 says why (`shop-db-1 is not running`); pause and unpause are there only. The
-toolbar has Refresh (`R`) and Prune… (`gp`). Settings: `interval`,
-`log_tail` (the lines Logs shows before it follows, 500).
+toolbar has Refresh (`R`) and Prune… (`gp`). Settings, in DevHub's settings tree
+under `[docker]` (`editor-settings.toml`, or a Workspace's
+`.devhub/editor-settings.toml`): `interval` (yours alone: the person's
+file), `log_tail` (the lines Logs shows before it follows, 500; a
+Workspace may set it).
 
 A daemon that does not answer is the page's message, in Docker's own words,
 with *Try again*; a `docker` that is not installed is DevHub's "could not
@@ -55,8 +75,8 @@ words, never silent.
   does that on a `v*` tag equal to `manifest.json`'s version and publishes
   it with `SHA256SUMS`. DevHub pins the asset by its sha256.
 - **Local development**: `pnpm install` fetches `@devhub/api` (a git
-  dependency on `statiolake/devhub` at a commit, private; DevHub's decision
-  17 will make it an npm package), then `pnpm run check` (tsc),
+  dependency on `statiolake/devhub` at a commit, `7270b509`, private;
+  DevHub's decision 17 will make it an npm package), then `pnpm run check` (tsc),
   `pnpm test` (vitest) and `pnpm run build`. `tsc` and the tests need the
   real `@devhub/api` and are not run in CI.
 - **The tests** run the machine part against a `docker` that is a script
@@ -81,12 +101,11 @@ needs a real daemon, to be checked by running the extension in DevHub:
   Workspace's folder and for one that does not (DevHub refuses with a reason);
 - the page's poll against a daemon that goes away and comes back.
 
-Two limits of DevHub as of the pinned commit:
+One limit of DevHub as of the pinned commit (`7270b509`):
 
-- a Workspace's hosts start only with its Editor page (RV2's note, still
-  open until RV4 and PH1 fix it), so until the エディタ tab of the Workspace
-  has been shown the page says its machine part is not running, and Logs
-  (a list buffer is the Editor's, XT15) say to show the Editor first;
-- a `listBuffer` has no event for the person closing it, so a log follow
-  ends when its container does, when Logs is run again for it, or when the
-  part stops, not when the buffer is closed.
+- Logs is a `listBuffer`, which is the Editor's: with no Editor page in the
+  Workspace DevHub refuses it, and the notification says to show the
+  Editor first (the エディタ tab). A `listBuffer` has no event for the
+  person closing it, so a log follow ends when its container does, when
+  Logs is run again for it, or when the part stops, not when the buffer is
+  closed.
