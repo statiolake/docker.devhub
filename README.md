@@ -1,6 +1,6 @@
 # Docker Containers for DevHub
 
-The machine's Docker as a page of DevHub's right area: the running and the
+The machine's Docker as a page of DevHub, a pane of its own: the running and the
 inactive containers (Compose projects grouped), and the resources (images,
 volumes, networks, build cache, with what is reclaimable). It replaces the
 Lua `docker-container.devhub` plugin; `statiolake/vscode-docker-container`
@@ -21,20 +21,20 @@ Its two parts:
 ```toml
 # settings.toml
 [extensions."statiolake/docker.devhub"]
-version = "v0.1.0"
-page = "on_demand"   # or "always" (the default): a Docker tab in every Workspace
+version = "v0.2.0"
 ```
 
-Written for DevHub's extension API 3 (`apiVersion: 3`); a DevHub with
-another API refuses it at install. The manifest lists no `activation`:
+Written for DevHub's extension API 4 (`apiVersion: 4`); a DevHub with
+another API refuses it at install (v0.1.0 is the release for API 3). The manifest lists no `activation`:
 DevHub starts the extension the first time its page is opened or one of
 its commands runs, and not before.
 
-The page is the command `show_page:statiolake/docker.devhub`. Whether it
-has a tab in every Workspace's right area is yours, in `settings.toml`:
-`page = "always"` (the default) or `page = "on_demand"`, a tab only once
-`show_page` opens it, closed with its ✕ or
-`close_page:statiolake/docker.devhub`. The extension declares no key: bind
+The page is the command `show_page:statiolake/docker.devhub`: it opens in a
+pane of its own, right of the focused pane (or shows the pane it already
+has), and you move, resize, zoom and close it as any pane; closing it does
+not end the extension. There is no tab in the right area any more, and the
+`page = "always"` / `"on_demand"` line of `settings.toml` is gone: DevHub
+refuses it, so remove it. The extension declares no key: bind
 the commands in `[keybindings.chords]` if you want them. The palette has
 *Docker: Refresh* and *Docker: Prune…*, which act on the Workspace of the
 Editor and open its page first when it is not open. The list is read while
@@ -75,7 +75,7 @@ words, never silent.
   does that on a `v*` tag equal to `manifest.json`'s version and publishes
   it with `SHA256SUMS`. DevHub pins the asset by its sha256.
 - **Local development**: `pnpm install` fetches `@devhub/api` (a git
-  dependency on `statiolake/devhub` at a commit, `7270b509`, private;
+  dependency on `statiolake/devhub` at a commit, `adef77ea`, private;
   DevHub's decision 17 will make it an npm package), then `pnpm run check` (tsc),
   `pnpm test` (vitest) and `pnpm run build`. `tsc` and the tests need the
   real `@devhub/api` and are not run in CI.
@@ -101,11 +101,11 @@ needs a real daemon, to be checked by running the extension in DevHub:
   Workspace's folder and for one that does not (DevHub refuses with a reason);
 - the page's poll against a daemon that goes away and comes back.
 
-One limit of DevHub as of the pinned commit (`7270b509`):
+One limit of DevHub as of the pinned commit (`adef77ea`):
 
 - Logs is a `listBuffer`, which is the Editor's: with no Editor page in the
   Workspace DevHub refuses it, and the notification says to show the
-  Editor first (the エディタ tab). A `listBuffer` has no event for the
+  Editor first. A `listBuffer` has no event for the
   person closing it, so a log follow ends when its container does, when
   Logs is run again for it, or when the part stops, not when the buffer is
   closed.

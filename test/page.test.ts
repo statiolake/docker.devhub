@@ -31,7 +31,6 @@ class FakePage {
   #action: ((name: string, item: ActionItem) => void) | undefined;
   #show: (() => void) | undefined;
   #hide: (() => void) | undefined;
-  readonly placement = "side" as const;
   render(regions: readonly PageNode[]): void {
     this.rendered.push(regions);
   }

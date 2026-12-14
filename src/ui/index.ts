@@ -26,9 +26,8 @@ const part: PartModule = {
     const opening = new Map<string, (page: DockerPage) => void>();
 
     // The palette's entries (manifest `command.palette`): the page of the
-    // Workspace the Editor is in, shown first when it is not open (a page
-    // the person set `on_demand`, or one not opened yet: the extension
-    // starts on the command, DevHub's API 3).
+    // Workspace the Editor is in, shown first when it is not open (its pane
+    // closed, or never opened: the extension starts on the command).
     const current = async (): Promise<DockerPage | undefined> => {
       const active = await ctx.ui.active();
       if (active === undefined) {
@@ -47,12 +46,20 @@ const part: PartModule = {
       await ctx.pages.show(id);
       return pages.get(id) ?? (await drawn);
     };
-    ctx.commands.register("refresh", async () => {
-      await (await current())?.refresh();
-    });
-    ctx.commands.register("prune", async () => {
-      await (await current())?.pruneAsk();
-    });
+    ctx.commands.register(
+      "refresh",
+      async () => {
+        await (await current())?.refresh();
+      },
+      { title: "Read Docker's containers and resources again" },
+    );
+    ctx.commands.register(
+      "prune",
+      async () => {
+        await (await current())?.pruneAsk();
+      },
+      { title: "Choose what unused Docker data to prune" },
+    );
 
     ctx.pages.onOpen((page, workspace) => {
       const machine = ctx.part("machine", { workspace: workspace.id });

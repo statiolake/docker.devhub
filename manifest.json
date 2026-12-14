@@ -1,8 +1,8 @@
 {
   "name": "docker",
   "title": "Docker Containers",
-  "version": "0.1.0",
-  "apiVersion": 3,
+  "version": "0.2.0",
+  "apiVersion": 4,
   "command": {
     "part": "ui",
     "palette": [
@@ -12,8 +12,7 @@
   },
   "page": {
     "title": "Docker",
-    "icon": "container",
-    "placement": "side"
+    "icon": "container"
   },
   "parts": {
     "ui": {
