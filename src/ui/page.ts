@@ -217,7 +217,7 @@ export class DockerPage {
         failure(
           "failed",
           "Docker の状態を読み込めませんでした",
-          "もう一度試してください。続くときは、DevHub のログに理由があります。",
+          "もう一度試してください。続くときは、コマンドラインの「Docker のログを表示」に理由があります。",
         ),
       );
     } else if (snapshot === undefined) {
@@ -281,7 +281,7 @@ export class DockerPage {
     this.#deps.log(words(failure));
     this.#deps.notify(
       "error",
-      "Docker の操作を完了できませんでした。もう一度試してください。続くときは、DevHub のログに理由があります。",
+      "Docker の操作を完了できませんでした。もう一度試してください。続くときは、コマンドラインの「Docker のログを表示」に理由があります。",
     );
   }
 
