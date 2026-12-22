@@ -64,10 +64,13 @@ export async function snapshot(ctx: ExtensionContext): Promise<Snapshot> {
     // A daemon that does not answer and a docker that is not there are
     // what the page says; anything else is a failure the call carries.
     if (failure instanceof DockerError && failure.refusal.kind === "daemon") {
-      return { kind: "unavailable", message: failure.message };
+      return {
+        kind: "unavailable",
+        why: { kind: "daemon", said: failure.refusal.said },
+      };
     }
     if (failure instanceof ProgramUnavailable) {
-      return { kind: "unavailable", message: failure.message };
+      return { kind: "unavailable", why: { kind: "missing" } };
     }
     throw failure;
   }

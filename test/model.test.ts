@@ -105,14 +105,14 @@ describe("the rows", () => {
   it("gives a container the keys of its state, and the focused row's detail", () => {
     const running = row(`c:${"3".repeat(64)}`);
     expect(keys(running)).toEqual(["s", "r", "X", "L", "e", "W", "y"]);
-    expect(running?.detail).toBe(`ID ${"3".repeat(12)} · 0.0.0.0:80->80/tcp`);
+    expect(running?.detail).toBe(`ID: ${"3".repeat(12)} · 0.0.0.0:80->80/tcp`);
     expect(running?.description).toBe("img · Up");
     expect(running?.icon).toBe("play-circle");
     expect(running?.tone).toBe("added");
     const stopped = row(projectRow("inactive", "shop"))?.children?.[0];
     expect(keys(stopped)).toEqual(["S", "B", "X", "L", "y"]);
     expect(stopped?.tone).toBe("hint");
-    expect(stopped?.detail).toContain("compose /s/c.yml");
+    expect(stopped?.detail).toContain("Compose: /s/c.yml");
   });
 
   it("puts every action in the menu, with the reason where it cannot be taken", () => {
@@ -120,9 +120,9 @@ describe("the rows", () => {
     const disabled = Object.fromEntries(
       (stopped?.menu ?? []).map((each) => [each.action, each.disabled]),
     );
-    expect(disabled["stop"]).toBe("shop-db-1 is not running");
-    expect(disabled["attach"]).toBe("shop-db-1 is not running");
-    expect(disabled["bash"]).toBe("shop-db-1 is not running");
+    expect(disabled["stop"]).toBe("shop-db-1 は動いていません");
+    expect(disabled["attach"]).toBe("shop-db-1 は動いていません");
+    expect(disabled["bash"]).toBe("shop-db-1 は動いていません");
     expect(disabled["start"]).toBeUndefined();
     expect(disabled["logs"]).toBeUndefined();
   });
@@ -155,13 +155,13 @@ describe("the rows", () => {
     expect(keys(project)).not.toContain("B");
     expect(
       project?.menu?.find((each) => each.action === "rebuild")?.disabled,
-    ).toBe("Compose's files of this project are not known");
+    ).toBe("このプロジェクトの Compose ファイルの場所が分かりません");
   });
 
   it("lists the resources with their totals and prune keys, collapsed", () => {
     const images = row("r:images");
     expect(images?.description).toBe(
-      "2 (1 active) · 1GB · reclaimable 10MB (1%)",
+      "2 個（使用中 1 個） · 1GB · 削除で空く容量: 10MB (1%)",
     );
     expect(keys(images)).toEqual(["p", "P"]);
     expect(images?.collapsed).toBe(true);
@@ -176,10 +176,10 @@ describe("the rows", () => {
     const id = `c:${"3".repeat(64)}`;
     const busy = items(
       snapshot([container({ id: "3".repeat(64), name: "scratch" })]),
-      new Map([[id, "Stopping…"]]),
+      new Map([[id, "停止しています…"]]),
     );
     const one = busy.find((each) => each.id === id);
-    expect(one?.description).toBe("Stopping…");
+    expect(one?.description).toBe("停止しています…");
     expect(one?.icon).toBe("loading~spin");
     expect(one?.actions).toEqual([]);
     expect(one?.menu).toEqual([]);
@@ -230,6 +230,8 @@ describe("targets", () => {
     expect(
       runningCount(snapshot([container({ state: "exited" })])),
     ).toBeUndefined();
-    expect(runningCount({ kind: "unavailable", message: "x" })).toBeUndefined();
+    expect(
+      runningCount({ kind: "unavailable", why: { kind: "missing" } }),
+    ).toBeUndefined();
   });
 });

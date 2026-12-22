@@ -1,7 +1,8 @@
 /**
  * What the page asks Docker to do: a container's action, a Compose
  * project's or service's, a prune. Each is one `docker` command over
- * `std/docker`; a refusal or failure is thrown with Docker's words.
+ * `std/docker`; Docker's refusal is answered as a sentence that quotes it
+ * (`refusable`), and any other failure is thrown.
  */
 import type { ExtensionContext } from "@devhub/api";
 import {
@@ -10,15 +11,47 @@ import {
   composeDown,
   composeRebuild,
   prune,
+  DockerError,
   remove,
   type PruneScope as DockerPrune,
 } from "@devhub/api/std/docker";
-import type {
-  ComposeAction,
-  ComposeTarget,
-  ContainerAction,
-  PruneScope,
+import { ExecError, ProgramUnavailable } from "@devhub/api/std/exec";
+import {
+  DAEMON_HOW,
+  MISSING_HOW,
+  type ComposeAction,
+  type ComposeTarget,
+  type ContainerAction,
+  type PruneScope,
+  type Refused,
 } from "../protocol.js";
+
+/** Runs an action; Docker's refusal, or a `docker` that is not there, is its answer. */
+export async function refusable<T>(
+  run: () => Promise<T>,
+): Promise<T | Refused> {
+  try {
+    return await run();
+  } catch (failure: unknown) {
+    if (failure instanceof ProgramUnavailable)
+      return { refused: `Docker が見つかりません。${MISSING_HOW}` };
+    if (failure instanceof DockerError)
+      return {
+        refused:
+          failure.refusal.kind === "daemon"
+            ? `Docker が応答していません。${DAEMON_HOW}`
+            : `Docker に断られました: ${failure.refusal.said}`,
+      };
+    // Any other refusal: `docker` ended with an error, its last line saying why.
+    const said =
+      failure instanceof ExecError
+        ? failure.stderr.trim().split("\n").pop()
+        : undefined;
+    if (said !== undefined && said !== "")
+      return { refused: `Docker に断られました: ${said}` };
+    throw failure;
+  }
+}
 
 export async function container(
   ctx: ExtensionContext,
@@ -72,26 +105,33 @@ const SCOPES: Readonly<Record<Exclude<PruneScope, "all">, DockerPrune>> = {
   networks: "networks",
 };
 
-/** What each prune printed, joined; `all` runs the four in the order that frees most. */
+const NAMES: Readonly<Record<Exclude<PruneScope, "all">, string>> = {
+  containers: "停止中のコンテナ",
+  images: "未使用のイメージ",
+  volumes: "未使用のボリューム",
+  networks: "未使用のネットワーク",
+};
+
+/** What each prune did, a line each; `all` runs the four in the order that frees most. */
 export async function pruneResources(
   ctx: ExtensionContext,
   scope: PruneScope,
 ): Promise<string> {
-  const scopes: DockerPrune[] =
-    scope === "all"
-      ? ["containers", "networks", "images", "volumes"]
-      : [SCOPES[scope]];
+  const scopes: (keyof typeof SCOPES)[] =
+    scope === "all" ? ["containers", "networks", "images", "volumes"] : [scope];
   const said: string[] = [];
   for (const each of scopes) {
-    const out = await prune(ctx, each, {
+    const out = await prune(ctx, SCOPES[each], {
       all: each === "images" && scope === "all",
     });
-    const last = out
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line !== "")
-      .pop();
-    said.push(last ?? `${each}: nothing to remove`);
+    const freed = /^Total reclaimed space:\s*(.+)$/mu.exec(out)?.[1];
+    said.push(
+      out.trim() === ""
+        ? `${NAMES[each]}: 削除するものはありませんでした`
+        : freed === undefined
+          ? `${NAMES[each]}を削除しました`
+          : `${NAMES[each]}を削除し、${freed} を空けました`,
+    );
   }
   return said.join("\n");
 }

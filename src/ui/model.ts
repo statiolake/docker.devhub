@@ -18,9 +18,9 @@ import type {
 } from "../protocol.js";
 
 export const SECTIONS: readonly SectionSpec[] = [
-  { id: "running", title: "Running" },
-  { id: "inactive", title: "Inactive" },
-  { id: "resources", title: "Resources" },
+  { id: "running", title: "実行中" },
+  { id: "inactive", title: "停止中" },
+  { id: "resources", title: "リソース" },
 ];
 
 /** The names an action comes back as (`onAction`'s `name`). */
@@ -132,36 +132,33 @@ function containerActions(container: ContainerData): {
 } {
   const live = isLive(container);
   const running = container.state === "running";
-  const start = action(ACTION.start, "Start", "S");
-  const stop = action(ACTION.stop, "Stop", "s");
-  const restart = action(ACTION.restart, "Restart", "r");
-  const pause = action(ACTION.pause, "Pause");
-  const unpause = action(ACTION.unpause, "Unpause");
-  const remove = action(ACTION.remove, "Remove", "X");
-  const rebuild = action(ACTION.rebuild, "Rebuild", "B");
-  const logs = action(ACTION.logs, "Logs", "L");
-  const bash = action(ACTION.bash, "Execute Bash", "e");
+  const start = action(ACTION.start, "開始", "S");
+  const stop = action(ACTION.stop, "停止", "s");
+  const restart = action(ACTION.restart, "再起動", "r");
+  const pause = action(ACTION.pause, "一時停止");
+  const unpause = action(ACTION.unpause, "再開");
+  const remove = action(ACTION.remove, "削除…", "X");
+  const rebuild = action(ACTION.rebuild, "リビルド", "B");
+  const logs = action(ACTION.logs, "ログ", "L");
+  const bash = action(ACTION.bash, "シェルを開く", "e");
   const attach = action(
     ACTION.attach,
-    "Open as This Workspace's Container",
+    "このワークスペースのコンテナにする",
     "W",
   );
-  const copy = action(ACTION.copy, "Copy Name", "y");
-  const notRunning = `${container.name} is not running`;
+  const copy = action(ACTION.copy, "名前をコピー", "y");
+  const notRunning = `${container.name} は動いていません`;
   const compose = container.project !== null && container.service !== null;
   const entries: (readonly [Action, string | undefined])[] = [
-    [
-      start,
-      live ? `${container.name} is already ${container.state}` : undefined,
-    ],
-    [stop, live ? undefined : `${container.name} is not running`],
+    [start, live ? `${container.name} はもう動いています` : undefined],
+    [stop, live ? undefined : `${container.name} は動いていません`],
     [restart, running ? undefined : notRunning],
     [pause, running ? undefined : notRunning],
     [
       unpause,
       container.state === "paused"
         ? undefined
-        : `${container.name} is not paused`,
+        : `${container.name} は一時停止していません`,
     ],
     ...(compose
       ? ([
@@ -169,7 +166,7 @@ function containerActions(container: ContainerData): {
             rebuild,
             container.configFiles.length > 0
               ? undefined
-              : "Compose's files of this project are not known",
+              : "このプロジェクトの Compose ファイルの場所が分かりません",
           ],
         ] as const)
       : []),
@@ -202,12 +199,12 @@ export function containerItem(
 ): ListItem {
   const { icon: glyph, tone } = icon(container.state);
   const detail = [
-    `ID ${container.id.slice(0, 12)}`,
+    `ID: ${container.id.slice(0, 12)}`,
     container.ports === "" ? undefined : container.ports,
-    container.createdAt === "" ? undefined : `created ${container.createdAt}`,
+    container.createdAt === "" ? undefined : `作成: ${container.createdAt}`,
     container.configFiles.length === 0
       ? undefined
-      : `compose ${container.configFiles.join(", ")}`,
+      : `Compose: ${container.configFiles.join(", ")}`,
   ]
     .filter((part) => part !== undefined)
     .join(" · ");
@@ -233,20 +230,20 @@ function projectActions(
   known: boolean,
 ): { actions: Action[]; menu: MenuItem[] } {
   const live = members.some(isLive);
-  const start = action(ACTION.start, "Start", "S");
-  const stop = action(ACTION.stop, "Stop", "s");
-  const restart = action(ACTION.restart, "Restart", "r");
-  const rebuild = action(ACTION.rebuild, "Rebuild", "B");
-  const down = action(ACTION.down, "Down", "d");
+  const start = action(ACTION.start, "開始", "S");
+  const stop = action(ACTION.stop, "停止", "s");
+  const restart = action(ACTION.restart, "再起動", "r");
+  const rebuild = action(ACTION.rebuild, "リビルド", "B");
+  const down = action(ACTION.down, "停止して削除…", "d");
   const downVolumes = action(
     ACTION.downVolumes,
-    "Down and Remove Volumes",
+    "停止してボリュームも削除…",
     "D",
   );
-  const copy = action(ACTION.copy, "Copy Name", "y");
+  const copy = action(ACTION.copy, "名前をコピー", "y");
   const noFiles = known
     ? undefined
-    : "Compose's files of this project are not known";
+    : "このプロジェクトの Compose ファイルの場所が分かりません";
   return {
     actions: [
       start,
@@ -258,8 +255,8 @@ function projectActions(
     ],
     menu: menu([
       [start, undefined],
-      [stop, live ? undefined : "nothing of it is running"],
-      [restart, live ? undefined : "nothing of it is running"],
+      [stop, live ? undefined : "動いているコンテナがありません"],
+      [restart, live ? undefined : "動いているコンテナがありません"],
       [rebuild, noFiles],
       [down, undefined],
       [downVolumes, undefined],
@@ -315,8 +312,8 @@ function section(
       label: project,
       description:
         working ??
-        `${String(members.length)} container${members.length === 1 ? "" : "s"}${live > 0 ? `, ${String(live)} running` : ""}`,
-      detail: `Compose project ${project}${members[0]?.workingDir ? ` · ${members[0].workingDir}` : ""}`,
+        `コンテナ ${String(members.length)} 個${live > 0 ? `（実行中 ${String(live)} 個）` : ""}`,
+      detail: `Compose プロジェクト: ${project}${members[0]?.workingDir ? ` · ${members[0].workingDir}` : ""}`,
       icon: working === undefined ? "layers" : "loading~spin",
       ...(working === undefined
         ? projectActions(members, known)
@@ -348,11 +345,11 @@ function resourceItems(
     const found = resources.usage.find((each) => each.type === type);
     return found === undefined
       ? ""
-      : `${String(found.total)} (${String(found.active)} active) · ${found.size} · reclaimable ${found.reclaimable}`;
+      : `${String(found.total)} 個（使用中 ${String(found.active)} 個） · ${found.size} · 削除で空く容量: ${found.reclaimable}`;
   };
-  const prune = action(ACTION.prune, "Prune Unused", "p");
-  const pruneAll = action(ACTION.pruneAll, "Prune Everything Unused", "P");
-  const copy = action(ACTION.copy, "Copy Name", "y");
+  const prune = action(ACTION.prune, "未使用のものを削除…", "p");
+  const pruneAll = action(ACTION.pruneAll, "未使用のものをすべて削除…", "P");
+  const copy = action(ACTION.copy, "名前をコピー", "y");
   const group = (
     id: string,
     label: string,
@@ -375,7 +372,7 @@ function resourceItems(
             menu: menu([
               [
                 prune,
-                prunable ? undefined : "Docker has nothing to prune here",
+                prunable ? undefined : "ここだけを削除することはできません",
               ],
               [pruneAll, undefined],
             ]),
@@ -399,7 +396,7 @@ function resourceItems(
   return [
     group(
       "images",
-      "Images",
+      "イメージ",
       "package",
       usage("Images"),
       resources.images.map((image) =>
@@ -414,7 +411,7 @@ function resourceItems(
     ),
     group(
       "volumes",
-      "Volumes",
+      "ボリューム",
       "database",
       usage("Local Volumes"),
       resources.volumes.map((volume) =>
@@ -424,9 +421,9 @@ function resourceItems(
     ),
     group(
       "networks",
-      "Networks",
+      "ネットワーク",
       "globe",
-      `${String(resources.networks.length)}`,
+      `${String(resources.networks.length)} 個`,
       resources.networks.map((network) =>
         leaf(
           `n:${network.id}`,
@@ -437,7 +434,14 @@ function resourceItems(
       ),
       true,
     ),
-    group("cache", "Build Cache", "history", usage("Build Cache"), [], false),
+    group(
+      "cache",
+      "ビルドキャッシュ",
+      "history",
+      usage("Build Cache"),
+      [],
+      false,
+    ),
   ];
 }
 

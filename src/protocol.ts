@@ -65,14 +65,15 @@ export type ResourcesData = {
   networks: NetworkData[];
 };
 
-/**
- * What the machine's Docker has. `unavailable` is Docker's own sentence for
- * a daemon that does not answer, or DevHub's for a `docker` that is not
- * there: the page says it and offers to read again.
- */
+/** Why Docker cannot be asked: its daemon does not answer (`said`, its own words), or `docker` is not there. */
+export type Unavailable =
+  | { kind: "daemon"; said: string }
+  | { kind: "missing" };
+
+/** What the machine's Docker has, or why it cannot be asked: the page says it and offers to read again. */
 export type Snapshot =
   | { kind: "ok"; containers: ContainerData[]; resources: ResourcesData }
-  | { kind: "unavailable"; message: string };
+  | { kind: "unavailable"; why: Unavailable };
 
 export type ContainerAction =
   | "start"
@@ -105,5 +106,21 @@ export type PruneScope =
   | "networks"
   | "all";
 
-/** The words Docker answered to an action, to tell the person. */
+/** What a prune did, to tell the person. */
 export type Done = { text: string };
+
+/**
+ * What an action's call answers when it was refused for a reason the person
+ * can act on, in a sentence for them. Anything thrown instead is not
+ * foreseen: the page says only what did not work, and logs the words.
+ */
+export type Refused = { refused: string };
+
+export const isRefused = (answer: unknown): answer is Refused =>
+  typeof answer === "object" &&
+  answer !== null &&
+  typeof (answer as Partial<Refused>).refused === "string";
+
+export const DAEMON_HOW = "Docker を起動してから、もう一度試してください。";
+export const MISSING_HOW =
+  "このワークスペースのマシンに Docker をインストールしてから、もう一度試してください。";

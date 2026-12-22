@@ -5,7 +5,7 @@
  * part's calls (`../protocol.ts`) and holds the logs it follows.
  */
 import type { ExtensionContext, Json, PartModule } from "@devhub/api";
-import { compose, container, pruneResources } from "./actions.js";
+import { compose, container, pruneResources, refusable } from "./actions.js";
 import { Logs, openBash } from "./logs.js";
 import { snapshot } from "./snapshot.js";
 import {
@@ -15,6 +15,7 @@ import {
   type ContainerAction,
   type Done,
   type PruneScope,
+  type Refused,
   type Snapshot,
 } from "../protocol.js";
 
@@ -34,6 +35,11 @@ function oneOf<T extends string>(
     throw new Error(`${what} must be one of ${allowed.join(", ")}`);
   return found;
 }
+
+/** An action's answer to the `ui` part: what it gives, or why Docker refused it. */
+const answer = async (
+  run: () => Promise<Done | Refused | void>,
+): Promise<Json> => ((await refusable(run)) ?? null) as Json;
 
 function target(value: unknown): ComposeTarget {
   const given = value as Partial<ComposeTarget> | null;
@@ -70,54 +76,61 @@ const part: PartModule = {
     ctx.handle(MACHINE.container, async (action, ids, force) => {
       if (!Array.isArray(ids))
         throw new Error("ids must be a list of container ids");
-      await container(
-        ctx,
-        oneOf<ContainerAction>(action, "action", [
-          "start",
-          "stop",
-          "restart",
-          "pause",
-          "unpause",
-          "remove",
-        ]),
-        ids.map((id) => text(id, "container id")),
-        force === true,
-      );
-    });
-
-    ctx.handle(MACHINE.compose, async (action, given) => {
-      await compose(
-        ctx,
-        oneOf<ComposeAction>(action, "action", [
-          "start",
-          "stop",
-          "restart",
-          "rebuild",
-          "down",
-          "downVolumes",
-        ]),
-        target(given),
-      );
-    });
-
-    ctx.handle(MACHINE.prune, async (scope) => {
-      const done: Done = {
-        text: await pruneResources(
+      return answer(() =>
+        container(
           ctx,
-          oneOf<PruneScope>(scope, "scope", [
-            "containers",
-            "images",
-            "volumes",
-            "networks",
-            "all",
+          oneOf<ContainerAction>(action, "action", [
+            "start",
+            "stop",
+            "restart",
+            "pause",
+            "unpause",
+            "remove",
           ]),
+          ids.map((id) => text(id, "container id")),
+          force === true,
         ),
-      };
-      return done as Json;
+      );
     });
+
+    ctx.handle(MACHINE.compose, (action, given) =>
+      answer(() =>
+        compose(
+          ctx,
+          oneOf<ComposeAction>(action, "action", [
+            "start",
+            "stop",
+            "restart",
+            "rebuild",
+            "down",
+            "downVolumes",
+          ]),
+          target(given),
+        ),
+      ),
+    );
+
+    ctx.handle(MACHINE.prune, (scope) =>
+      answer(
+        async (): Promise<Done> => ({
+          text: await pruneResources(
+            ctx,
+            oneOf<PruneScope>(scope, "scope", [
+              "containers",
+              "images",
+              "volumes",
+              "networks",
+              "all",
+            ]),
+          ),
+        }),
+      ),
+    );
 
     ctx.handle(MACHINE.logs, (id, name) =>
-      logs.open(text(id, "container id"), text(name, "container name")),
+      answer(() =>
+        logs.open(text(id, "container id"), text(name, "container name")),
+      ),
     );
     ctx.handle(MACHINE.stopLogs, (id) => logs.close(text(id, "container id")));
     ctx.handle(MACHINE.bash, (id, name) =>

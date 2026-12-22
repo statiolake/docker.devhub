@@ -33,7 +33,7 @@ const part: PartModule = {
       if (active === undefined) {
         ctx.ui.notify(
           "warning",
-          "Docker's commands act on the Workspace whose Editor is shown: show its Editor, or open Docker's page (Page: Docker).",
+          "エディタを表示しているワークスペースの Docker を操作します。エディタを表示するか、Docker のページを開いてください。",
         );
         return undefined;
       }
@@ -49,16 +49,16 @@ const part: PartModule = {
     ctx.commands.register(
       "refresh",
       async () => {
-        await (await current())?.refresh();
+        await (await current())?.reload();
       },
-      { title: "Read Docker's containers and resources again" },
+      { title: "Docker のコンテナとリソースを読み込み直す" },
     );
     ctx.commands.register(
       "prune",
       async () => {
         await (await current())?.pruneAsk();
       },
-      { title: "Choose what unused Docker data to prune" },
+      { title: "Docker の未使用のものを選んで削除する" },
     );
 
     ctx.pages.onOpen((page, workspace) => {
@@ -71,6 +71,7 @@ const part: PartModule = {
         copy: (text) => ctx.clipboard.write(text),
         attach: async (ref: ContainerRef) =>
           (await ctx.workspaces.get(workspace.id)).attachContainer(ref),
+        log: (text) => ctx.log.error(text),
         interval: () => ctx.settings.get<number>("interval"),
         schedule: (fn, ms) => {
           const id = timers.setTimeout(fn, ms);

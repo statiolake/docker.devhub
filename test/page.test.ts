@@ -71,6 +71,7 @@ interface Setup {
   docker: DockerPage;
   calls: { method: string; args: Json[] }[];
   notes: [string, string][];
+  logged: string[];
   asked: string[];
   copied: string[];
   attached: unknown[];
@@ -78,6 +79,7 @@ interface Setup {
   snapshot: Snapshot | Error;
   answer: string | undefined;
   failWith: Error | undefined;
+  refuseWith: string | undefined;
   gate: Promise<void> | undefined;
 }
 
@@ -89,12 +91,14 @@ function setup(first: Snapshot | Error): Setup {
     docker: undefined as unknown as DockerPage,
     calls: [],
     notes: [],
+    logged: [],
     asked: [],
     copied: [],
     attached: [],
     timers: [],
     answer: undefined,
     failWith: undefined,
+    refuseWith: undefined,
     gate: undefined,
     get snapshot() {
       return current;
@@ -112,8 +116,12 @@ function setup(first: Snapshot | Error): Setup {
       }
       if (state.gate !== undefined) await state.gate;
       if (state.failWith !== undefined) throw state.failWith;
+      if (state.refuseWith !== undefined)
+        return { refused: state.refuseWith } as unknown as T;
       if (method === MACHINE.prune)
-        return { text: "Total reclaimed space: 1MB" } as unknown as T;
+        return {
+          text: "未使用のイメージを削除し、1MB を空けました",
+        } as unknown as T;
       return undefined as T;
     },
     ask: async (question, answers) => {
@@ -123,6 +131,7 @@ function setup(first: Snapshot | Error): Setup {
     notify: (kind, text) => state.notes.push([kind, text]),
     copy: async (text) => void state.copied.push(text),
     attach: async (ref) => void state.attached.push(ref),
+    log: (text) => state.logged.push(text),
     interval: () => 5000,
     schedule: (fn, ms) => {
       const timer = { fn, ms, cancelled: false };
@@ -150,6 +159,10 @@ describe("the page while shown", () => {
   it("says it is reading, reads when shown, draws the list and the badge, and polls", async () => {
     const s = setup(ok([container({})]));
     expect(s.page.last.map((node) => node.type)).toEqual(["toolbar", "empty"]);
+    expect(s.page.last[1]).toMatchObject({
+      state: "waiting",
+      message: "Docker の状態を読み込み中…",
+    });
     s.page.show();
     await flush();
     expect(s.page.last.map((node) => node.type)).toEqual(["toolbar", "list"]);
@@ -165,19 +178,44 @@ describe("the page while shown", () => {
   it("says what Docker said when it is not answering, with a way to read again", async () => {
     const s = setup({
       kind: "unavailable",
-      message: "Docker is not answering: nope",
+      why: { kind: "daemon", said: "nope" },
     });
     s.page.show();
     await flush();
     expect(s.page.last[1]).toMatchObject({
       type: "empty",
-      message: "Docker is not answering: nope",
+      state: "failure",
+      title: "Docker が応答していません",
+      message: expect.stringContaining("（Docker の応答: nope）") as string,
       buttons: [{ action: "refresh" }],
     });
     expect(s.page.last[0]).toMatchObject({
-      items: [{}, { action: "pruneAsk", disabled: "Docker is not answering" }],
+      items: [
+        {},
+        { action: "pruneAsk", disabled: "Docker の状態を読み込めていません" },
+      ],
     });
     expect(s.page.badge.at(-1)).toBeUndefined();
+    // 再試行 is answered at once: the place waits again.
+    s.page.act("refresh");
+    expect(s.page.last[1]).toMatchObject({ type: "empty", state: "waiting" });
+    expect(s.page.last[0]).toMatchObject({
+      items: [{ icon: "loading~spin" }, {}],
+    });
+    await flush();
+    expect(s.page.last[1]).toMatchObject({ state: "failure" });
+    expect(s.page.last[0]).toMatchObject({ items: [{ icon: "refresh" }, {}] });
+  });
+
+  it("says how to make a container when there is none", async () => {
+    const s = setup(ok([]));
+    s.page.show();
+    await flush();
+    expect(s.page.last.map((node) => node.type)).toEqual([
+      "toolbar",
+      "text",
+      "list",
+    ]);
   });
 
   it("says a read that failed, not an empty list", async () => {
@@ -186,9 +224,11 @@ describe("the page while shown", () => {
     await flush();
     expect(s.page.last[1]).toMatchObject({
       type: "empty",
-      message:
-        "Docker's state could not be read: the machine part is not running",
+      state: "failure",
+      title: "Docker の状態を読み込めませんでした",
+      buttons: [{ action: "refresh", label: "再試行" }],
     });
+    expect(s.logged[0]).toContain("the machine part is not running");
   });
 
   it("reads again after a read that overlapped, so a change is never missed", async () => {
@@ -221,7 +261,7 @@ describe("the actions", () => {
       sections: { rows: { description: string; icon: string }[] }[];
     };
     expect(list.sections[0]!.rows[0]).toMatchObject({
-      description: "Stopping…",
+      description: "停止しています…",
       icon: "loading~spin",
     });
     release();
@@ -235,18 +275,27 @@ describe("the actions", () => {
 
   it("tells a failure in Docker's words, and reads again", async () => {
     const s = await shown([container({})]);
-    s.failWith = new Error(
-      "Docker refused stop: Error response from daemon: No such container",
-    );
+    s.refuseWith =
+      "Docker に断られました: Error response from daemon: No such container";
     s.page.act("stop", row);
     await flush();
     expect(s.notes).toEqual([
       [
         "error",
-        "Docker refused stop: Error response from daemon: No such container",
+        "Docker に断られました: Error response from daemon: No such container",
       ],
     ]);
     expect(methods(s)).toEqual([MACHINE.container, MACHINE.snapshot]);
+  });
+
+  it("tells what nobody foresaw without the program's words, which it logs", async () => {
+    const s = await shown([container({})]);
+    s.failWith = new Error("EPIPE");
+    s.page.act("stop", row);
+    await flush();
+    expect(s.notes[0]![1]).toMatch(/^Docker の操作を完了できませんでした/u);
+    expect(s.notes[0]![1]).not.toContain("EPIPE");
+    expect(s.logged).toEqual(["EPIPE"]);
   });
 
   it("asks before removing, forcing only a running one, and does nothing when declined", async () => {
@@ -255,7 +304,7 @@ describe("the actions", () => {
     s.page.act("remove", row);
     await flush();
     expect(s.asked).toEqual([
-      "Remove scratch (it is running: it will be killed)?",
+      "scratch を削除しますか？動いているので、強制終了してから削除します。",
     ]);
     expect(s.calls).toEqual([]);
     s.answer = "remove";
@@ -302,7 +351,7 @@ describe("the actions", () => {
     s.page.act("downVolumes", "p:running:shop");
     await flush();
     expect(s.asked.at(-1)).toBe(
-      "Take shop down and remove its volumes? Its containers are removed.",
+      "shop を停止して削除しますか？コンテナとボリュームを削除します。ボリュームのデータは戻せません。",
     );
     expect(s.calls[0]!.args[0]).toBe("downVolumes");
   });
@@ -331,18 +380,17 @@ describe("the actions", () => {
 
   it("opens logs (also for Enter), a shell, and copies the name", async () => {
     const s = await shown([container({})]);
-    s.page.act("activate", row);
-    s.page.act("logs", row);
-    s.page.act("bash", row);
-    s.page.act("copy", row);
-    await flush();
+    for (const each of ["activate", "logs", "bash", "copy"]) {
+      s.page.act(each, row);
+      await flush();
+    }
     expect(s.calls.map((each) => [each.method, ...each.args])).toEqual([
       [MACHINE.logs, A, "scratch"],
       [MACHINE.logs, A, "scratch"],
       [MACHINE.bash, A, "scratch"],
     ]);
     expect(s.copied).toEqual(["scratch"]);
-    expect(s.notes).toEqual([["info", "Copied scratch"]]);
+    expect(s.notes).toEqual([["info", "コピーしました: scratch"]]);
   });
 
   it("attaches a container by its name, or by Compose's project and service", async () => {
@@ -360,7 +408,7 @@ describe("the actions", () => {
     ]);
     // A project has no attach: it is told, not ignored.
     expect(s.notes.at(-1)![0]).toBe("error");
-    expect(s.notes.at(-1)![1]).toMatch(/a project has no action "attach"/u);
+    expect(s.logged.at(-1)).toMatch(/a project has no action "attach"/u);
   });
 
   it("tells a container that went away between the read and the key", async () => {
@@ -368,7 +416,7 @@ describe("the actions", () => {
     s.page.act("stop", `c:${S}`);
     await flush();
     expect(s.notes).toEqual([
-      ["error", "that container is gone; the list is being read again"],
+      ["error", "もうありません。一覧を読み込み直しています。"],
     ]);
   });
 
@@ -378,13 +426,15 @@ describe("the actions", () => {
     s.page.act("prune", "r:images");
     await flush();
     expect(s.asked).toEqual([
-      "Remove images no container uses (dangling ones only)?",
+      "どのコンテナも使っていない、タグのないイメージを削除しますか？",
     ]);
     expect(s.calls.map((each) => [each.method, ...each.args])).toEqual([
       [MACHINE.prune, "images"],
       [MACHINE.snapshot],
     ]);
-    expect(s.notes).toEqual([["info", "Total reclaimed space: 1MB"]]);
+    expect(s.notes).toEqual([
+      ["info", "未使用のイメージを削除し、1MB を空けました"],
+    ]);
   });
 
   it("asks which to prune from the toolbar, once", async () => {
@@ -392,7 +442,7 @@ describe("the actions", () => {
     s.answer = "all";
     s.page.act("pruneAsk");
     await flush();
-    expect(s.asked).toEqual(["Prune what Docker does not use?"]);
+    expect(s.asked).toEqual(["使われていないもののうち、どれを削除しますか？"]);
     expect(s.calls[0]).toEqual({ method: MACHINE.prune, args: ["all"] });
   });
 

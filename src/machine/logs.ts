@@ -11,6 +11,7 @@
 import type { ExtensionContext, ListBuffer } from "@devhub/api";
 import { logs } from "@devhub/api/std/docker";
 import type { LineStream } from "@devhub/api/std/exec";
+import type { Refused } from "../protocol.js";
 
 interface Following {
   readonly stream: LineStream;
@@ -25,7 +26,8 @@ export class Logs {
     this.#ctx = ctx;
   }
 
-  async open(id: string, name: string): Promise<void> {
+  /** Opens the log; refused, in a sentence, while the Workspace shows no Editor to put it in. */
+  async open(id: string, name: string): Promise<Refused | void> {
     const workspace = this.#ctx.workspace;
     if (workspace === undefined)
       throw new Error("Docker's machine part runs in a Workspace's place");
@@ -40,7 +42,13 @@ export class Logs {
     } catch (failure: unknown) {
       stream.cancel();
       await stream.ended.catch(() => undefined);
-      throw failure;
+      this.#ctx.log.error(
+        `logs of ${name}: no buffer: ${failure instanceof Error ? failure.message : String(failure)}`,
+      );
+      return {
+        refused:
+          "ログはエディタに表示します。このワークスペースのエディタを開いてから、もう一度試してください。",
+      };
     }
     const held: Following = { stream, buffer };
     this.#following.set(id, held);
@@ -52,12 +60,14 @@ export class Logs {
     for await (const line of held.stream) held.buffer.append(`${line}\n`);
     try {
       await held.stream.ended;
-      held.buffer.append(`-- ${name} ended; the log stops here --\n`);
+      held.buffer.append(`-- ${name} が終了しました。ログはここまでです --\n`);
     } catch (failure: unknown) {
       const cancelled = this.#following.get(id) !== held;
       if (cancelled) return;
       const said = failure instanceof Error ? failure.message : String(failure);
-      held.buffer.append(`-- the log stopped: ${said} --\n`);
+      held.buffer.append(
+        "-- ログが途切れました。もう一度「ログ」を選ぶと、開き直します --\n",
+      );
       this.#ctx.log.error(`logs of ${name}: ${said}`);
     }
     if (this.#following.get(id) === held) this.#following.delete(id);

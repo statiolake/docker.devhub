@@ -6,8 +6,8 @@
   "command": {
     "part": "ui",
     "palette": [
-      { "id": "refresh", "title": "Docker: Refresh" },
-      { "id": "prune", "title": "Docker: Prune…" }
+      { "id": "refresh", "title": "Docker: 再読み込み" },
+      { "id": "prune", "title": "Docker: 未使用のものを削除…" }
     ]
   },
   "page": {
@@ -40,13 +40,13 @@
       "type": "integer",
       "scope": "person",
       "default": 5000,
-      "description": "How often the list is read while the page is shown, in milliseconds"
+      "description": "ページを表示している間、一覧を読み込み直す間隔（ミリ秒）"
     },
     "log_tail": {
       "type": "integer",
       "scope": "workspace",
       "default": 500,
-      "description": "How many of a container's last log lines Logs shows before it follows"
+      "description": "ログを開いたとき、追いかけ始める前に表示する末尾の行数"
     }
   }
 }

@@ -154,18 +154,21 @@ describe("the snapshot", () => {
     const snapshot = (await start().call(MACHINE.snapshot)) as Snapshot;
     expect(snapshot).toEqual({
       kind: "unavailable",
-      message: expect.stringMatching(
-        /^Docker is not answering: failed to connect to the docker API/u,
-      ),
+      why: {
+        kind: "daemon",
+        said: expect.stringMatching(
+          /^failed to connect to the docker API/u,
+        ) as string,
+      },
     });
   });
 
-  it("says a docker that is not there in DevHub's sentence", async () => {
+  it("says a docker that is not there", async () => {
     process.env["PATH"] = "/nonexistent-devhub-test";
     const snapshot = (await start().call(MACHINE.snapshot)) as Snapshot;
     expect(snapshot).toEqual({
       kind: "unavailable",
-      message: expect.stringMatching(/could not find 'docker'/u),
+      why: { kind: "missing" },
     });
   });
 
@@ -199,9 +202,11 @@ describe("the actions", () => {
 
   it("removes with force only when told, and says Docker's refusal", async () => {
     const run = start();
-    await expect(
-      run.call(MACHINE.container, "remove", [ID_A], false),
-    ).rejects.toThrow(/cannot remove a running container/u);
+    expect(await run.call(MACHINE.container, "remove", [ID_A], false)).toEqual({
+      refused: expect.stringMatching(
+        /^Docker に断られました: .*cannot remove a running container/u,
+      ) as string,
+    });
     expect(await fake.calls()).toEqual([`rm ${ID_A}`]);
   });
 
@@ -242,7 +247,7 @@ describe("the actions", () => {
   it("prunes one scope or all four, and answers what Docker said", async () => {
     const run = start();
     expect(await run.call(MACHINE.prune, "volumes")).toEqual({
-      text: "Total reclaimed space: 1MB",
+      text: "未使用のボリュームを削除し、1MB を空けました",
     });
     const all = (await run.call(MACHINE.prune, "all")) as { text: string };
     expect(all.text.split("\n")).toHaveLength(4);
@@ -306,7 +311,9 @@ describe("logs and a shell", () => {
     await run.call(MACHINE.logs, ID_A, "shop-api-1");
     const buffer = run.buffers[0]!;
     await waitFor(() =>
-      buffer.text.some((text) => text.startsWith("-- shop-api-1 ended")),
+      buffer.text.some((text) =>
+        text.startsWith("-- shop-api-1 が終了しました"),
+      ),
     );
     expect(buffer.closed).toBe(false);
   });
