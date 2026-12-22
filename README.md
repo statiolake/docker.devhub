@@ -74,6 +74,11 @@ words, never silent.
   `devhub-extension.tgz` (the manifest and `dist/`); the release workflow
   does that on a `v*` tag equal to `manifest.json`'s version and publishes
   it with `SHA256SUMS`. DevHub pins the asset by its sha256.
+  The same workflow can be started by hand on the default branch's newest
+  commit, once its CI is green (Actions > Release > Run workflow, with
+  `version` = `vX.Y.Z`): it makes the tag itself, last, with the commit's
+  subject as the release notes. `dry_run`, on by default, builds and checks
+  everything and publishes nothing.
 - **Local development**: `pnpm install` fetches `@devhub/api` (a git
   dependency on `statiolake/devhub` at a commit, `adef77ea`, private;
   DevHub's decision 17 will make it an npm package), then `pnpm run check` (tsc),
