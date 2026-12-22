@@ -21,13 +21,11 @@ Its two parts:
 ```toml
 # settings.toml
 [extensions."statiolake/docker.devhub"]
-version = "v0.2.0"
+version = "v0.3.0"
 ```
 
-Written for DevHub's extension API 4 (`apiVersion: 4`); a DevHub with
-another API refuses it at install (v0.1.0 is the release for API 3). What is
-on `main` since v0.2.0 also needs a DevHub that has an `empty`'s `state` and
-`title` (`726ba606` or later). The manifest lists no `activation`:
+Written for DevHub's extension API 5 (`apiVersion: 5`); a DevHub with
+another API refuses it at install (v0.2.0 is the release for API 4). The manifest lists no `activation`:
 DevHub starts the extension the first time its page is opened or one of
 its commands runs, and not before.
 
@@ -85,7 +83,7 @@ not work, the words being in DevHub's log.
   subject as the release notes. `dry_run`, on by default, builds and checks
   everything and publishes nothing.
 - **Local development**: `pnpm install` fetches `@devhub/api` (a git
-  dependency on `statiolake/devhub` at a commit, `414fcd29`, private;
+  dependency on `statiolake/devhub` at a commit, `98ad59c6`, private;
   DevHub's decision 17 will make it an npm package), then `pnpm run check` (tsc),
   `pnpm test` (vitest) and `pnpm run build`. `tsc` and the tests need the
   real `@devhub/api` and are not run in CI.
@@ -111,7 +109,7 @@ needs a real daemon, to be checked by running the extension in DevHub:
   Workspace's folder and for one that does not (DevHub refuses with a reason);
 - the page's poll against a daemon that goes away and comes back.
 
-One limit of DevHub as of the pinned commit (`414fcd29`):
+One limit of DevHub as of the pinned commit (`98ad59c6`):
 
 - Logs is a `listBuffer`, which is the Editor's: with no Editor page in the
   Workspace DevHub refuses it, and the notification says to show the
